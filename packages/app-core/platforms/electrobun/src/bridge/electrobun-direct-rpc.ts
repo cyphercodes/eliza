@@ -314,7 +314,12 @@ function installRendererLogMirror(): void {
 
       try {
         const response = await originalFetch(...args);
-        if (!response.ok) {
+        // 404 is a normal, application-handled outcome (e.g. probing a
+        // runtime-plugin route like /api/vincent/status during the boot window
+        // before the route registers, or any optional-resource check). Logging
+        // every 404 as a warning is false-positive noise; genuine failures still
+        // surface as 5xx/network errors (below) or as app-level errors. Skip 404.
+        if (!response.ok && response.status !== 404) {
           reportDiagnostic(
             response.status >= 500 ? "error" : "warn",
             "fetch",
@@ -374,7 +379,8 @@ function installRendererLogMirror(): void {
         if (!diag) {
           return;
         }
-        if (xhr.status >= 400) {
+        // Skip 404 — a normal, app-handled status (see the fetch wrapper above).
+        if (xhr.status >= 400 && xhr.status !== 404) {
           reportDiagnostic(
             xhr.status >= 500 ? "error" : "warn",
             "xhr",
